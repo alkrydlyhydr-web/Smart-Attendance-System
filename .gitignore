@@ -1,0 +1,27 @@
+# Secrets & local config — NEVER commit
+.env
+
+# Python environment & caches
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Logs & tunnel output
+*.log
+_tunnel*.log
+
+# Flutter build artifacts
+mobile_app/build/
+mobile_app/.dart_tool/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Large binaries / build artifacts — NEVER commit
+*.apk
+*.exe
+build-threads.txt
+build-release.log

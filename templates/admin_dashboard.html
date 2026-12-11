@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}لوحة تحكم المدير - جامعة الحضارة{% endblock %}
+{% block content %}
+<div class="page-head">
+    <span class="eyebrow">لوحة المدير</span>
+    <h1>لوحة تحكم المدير ⚙️</h1>
+    <p class="subtitle">إدارة المستخدمين والمواد الدراسية وربط الطلاب بالمواد من مكان واحد.</p>
+    <div class="head-actions">
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('admin_users') }}">👥 عرض كل المستخدمين</a>
+    </div>
+</div>
+
+<div class="stats">
+    <div class="stat"><div class="num">{{ users|length }}</div><div class="lbl">إجمالي المستخدمين</div></div>
+    <div class="stat"><div class="num">{{ courses|length }}</div><div class="lbl">المواد الدراسية</div></div>
+    <div class="stat"><div class="num">{{ users|selectattr(3, 'equalto', 'student')|list|length }}</div><div class="lbl">الطلاب</div></div>
+    <div class="stat"><div class="num">{{ users|selectattr(3, 'equalto', 'doctor')|list|length }}</div><div class="lbl">الدكاترة</div></div>
+</div>
+
+<div class="grid-2">
+    <section class="card">
+        <h2>➕ إضافة مستخدم</h2>
+        <form method="post" action="{{ url_for('admin_dashboard') }}">
+            <div class="field">
+                <label for="au-university_id">الرقم الجامعي</label>
+                <input type="number" name="university_id" id="au-university_id" placeholder="مثال: 10000004" required>
+            </div>
+            <div class="field">
+                <label for="au-full_name">الاسم بالكامل</label>
+                <input type="text" name="full_name" id="au-full_name" placeholder="الاسم الثلاثي" required>
+            </div>
+            <div class="grid-2" style="gap:13px;margin-bottom:0">
+                <div class="field">
+                    <label for="au-email">البريد الإلكتروني</label>
+                    <input type="email" name="email" id="au-email" placeholder="name@university.edu" required>
+                </div>
+                <div class="field">
+                    <label for="au-password">كلمة المرور</label>
+                    <input type="password" name="password" id="au-password" placeholder="••••••••" required>
+                </div>
+            </div>
+            <div class="field">
+                <label for="au-role">الدور</label>
+                <select name="role" id="au-role">
+                    <option value="student">طالب</option>
+                    <option value="doctor">دكتور</option>
+                    <option value="admin">مدير</option>
+                </select>
+            </div>
+            <button type="submit" name="action" value="add_user" class="btn btn-primary">إضافة المستخدم</button>
+        </form>
+    </section>
+
+    <div>
+        <section class="card">
+            <h2>📚 إضافة مادة دراسية</h2>
+            <form method="post" action="{{ url_for('admin_dashboard') }}">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="ac-course_code">كود المادة</label>
+                        <input type="text" name="course_code" id="ac-course_code" placeholder="CS101" required>
+                    </div>
+                    <div class="field">
+                        <label for="ac-doctor_id">معرّف الدكتور</label>
+                        <input type="number" name="doctor_id" id="ac-doctor_id" placeholder="user_id" required>
+                    </div>
+                    <div class="field">
+                        <label for="ac-max_absence_rate">نسبة الغياب القصوى %</label>
+                        <input type="number" name="max_absence_rate" id="ac-max_absence_rate" value="25.0" step="0.01" min="0" max="100">
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="ac-course_name">اسم المادة</label>
+                    <input type="text" name="course_name" id="ac-course_name" placeholder="Introduction to Programming" required>
+                </div>
+                <button type="submit" name="action" value="add_course" class="btn btn-dark">إضافة المادة</button>
+            </form>
+        </section>
+        <section class="card">
+            <h2>🔗 ربط طالب بمادة</h2>
+            <form method="post" action="{{ url_for('admin_dashboard') }}">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="en-student_id">معرّف الطالب</label>
+                        <input type="number" name="student_id" id="en-student_id" placeholder="user_id" required>
+                    </div>
+                    <div class="field">
+                        <label for="en-course_id">معرّف المادة</label>
+                        <input type="number" name="course_id" id="en-course_id" placeholder="course_id" required>
+                    </div>
+                    <div class="field">
+                        <label for="en-semester">الفصل الدراسي</label>
+                        <input type="text" name="semester" id="en-semester" placeholder="2025-Fall" required>
+                    </div>
+                </div>
+                <button type="submit" name="action" value="enroll" class="btn btn-primary">ربط الطالب بالمادة</button>
+            </form>
+        </section>
+        <section class="card">
+            <h2>🗓️ إضافة موعد للجدول الأسبوعي (الأحد – الخميس)</h2>
+            <form method="post" action="{{ url_for('admin_dashboard') }}">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="sc-course_id">المادة</label>
+                        <select name="course_id" id="sc-course_id" required>
+                            {% for c in courses %}
+                            <option value="{{ c[0] }}">{{ c[1] }} — {{ c[2] }}</option>
+                            {% else %}
+                            <option value="" disabled>لا توجد مواد</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="sc-day_of_week">اليوم</label>
+                        <select name="day_of_week" id="sc-day_of_week" required>
+                            <option value="0">الأحد</option>
+                            <option value="1">الاثنين</option>
+                            <option value="2">الثلاثاء</option>
+                            <option value="3">الأربعاء</option>
+                            <option value="4">الخميس</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="sc-start_time">وقت البداية</label>
+                        <input type="time" name="start_time" id="sc-start_time" required>
+                    </div>
+                    <div class="field">
+                        <label for="sc-end_time">وقت النهاية</label>
+                        <input type="time" name="end_time" id="sc-end_time" required>
+                    </div>
+                    <div class="field">
+                        <label for="sc-room">القاعة</label>
+                        <input type="text" name="room" id="sc-room" placeholder="قاعة A1">
+                    </div>
+                    <div class="field">
+                        <label for="sc-batch">الشعبة / القسم</label>
+                        <input type="text" name="batch" id="sc-batch" value="A">
+                    </div>
+                </div>
+                <button type="submit" name="action" value="add_schedule" class="btn btn-primary">إضافة الموعد</button>
+                <p style="color:var(--muted);font-size:13px;margin-top:10px">سيتم فحص التعارض تلقائياً (نفس القاعة أو نفس الدكتور في وقت متداخل).</p>
+            </form>
+        </section>
+    </div>
+</div>
+
+<section class="card">
+    <div class="card-head">
+        <h2>📅 الجدول الأسبوعي العام</h2>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('admin_users') }}">عرض المستخدمين</a>
+    </div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>#</th><th>المادة</th><th>اليوم</th><th>الوقت</th><th>القاعة</th><th>الشعبة</th><th>الدكتور</th></tr></thead>
+            <tbody>
+            {% if schedule_rows %}
+                {% set day_names = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'] %}
+                {% for s in schedule_rows %}
+                    <tr>
+                        <td>{{ s[0] }}</td>
+                        <td><strong>{{ s[1] }}</strong> — {{ s[2] }}</td>
+                        <td>{{ day_names[s[5]] if s[5] is not none and s[5] < 5 else '-' }}</td>
+                        <td>{{ s[6]|hm }} – {{ s[7]|hm }}</td>
+                        <td>{{ s[8] or '-' }}</td>
+                        <td>{{ s[9] or 'A' }}</td>
+                        <td>{{ s[3] or '-' }}</td>
+                    </tr>
+                {% endfor %}
+            {% else %}
+                <tr class="empty-row"><td colspan="7">لا توجد مدخلات للجدول الأسبوعي بعد — أضف موعدًا من النموذج بالأعلى.</td></tr>
+            {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-head">
+        <h2>👥 المستخدمون</h2>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('admin_users') }}">عرض الكل</a>
+    </div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>المعرّف</th><th>الاسم</th><th>البريد الإلكتروني</th><th>الدور</th></tr></thead>
+            <tbody>
+            {% for u in users %}
+                <tr>
+                    <td>{{ u[0] }}</td>
+                    <td>{{ u[1] }}</td>
+                    <td><span class="ltr">{{ u[2] }}</span></td>
+                    <td><span class="badge badge-{{ u[3] }}">{{ u[3] }}</span></td>
+                </tr>
+            {% else %}
+                <tr class="empty-row"><td colspan="4">لا يوجد مستخدمون بعد — أضف أول مستخدم من النموذج بالأعلى.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <h2>📚 المواد الدراسية</h2>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>المعرّف</th><th>الكود</th><th>اسم المادة</th><th>الدكتور</th><th>الحد الأقصى للغياب</th></tr></thead>
+            <tbody>
+            {% for c in courses %}
+                <tr>
+                    <td>{{ c[0] }}</td>
+                    <td><strong>{{ c[1] }}</strong></td>
+                    <td>{{ c[2] }}</td>
+                    <td>{{ c[3] }}</td>
+                    <td>{{ c[4] }}%</td>
+                </tr>
+            {% else %}
+                <tr class="empty-row"><td colspan="5">لا توجد مواد بعد — أضف مادة دراسية من النموذج بالأعلى.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

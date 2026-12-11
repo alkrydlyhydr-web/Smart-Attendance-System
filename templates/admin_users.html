@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}كل المستخدمين{% endblock %}
+{% block content %}
+<div class="page-head">
+    <span class="eyebrow">لوحة المدير</span>
+    <h1>كل المستخدمين 👥</h1>
+    <p class="subtitle">قائمة بجميع المديرين والدكاترة والطلاب المسجلين في النظام.</p>
+    <div class="head-actions">
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('admin_dashboard') }}">↩ العودة إلى لوحة التحكم</a>
+    </div>
+</div>
+
+<section class="card">
+    <div class="card-head">
+        <h2>المستخدمون ({{ users|length }})</h2>
+    </div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>المعرّف</th><th>الاسم</th><th>البريد الإلكتروني</th><th>الدور</th></tr></thead>
+            <tbody>
+            {% for u in users %}
+                <tr>
+                    <td>{{ u[0] }}</td>
+                    <td>{{ u[1] }}</td>
+                    <td><span class="ltr">{{ u[2] }}</span></td>
+                    <td><span class="badge badge-{{ u[3] }}">{{ u[3] }}</span></td>
+                </tr>
+            {% else %}
+                <tr class="empty-row"><td colspan="4">لا يوجد مستخدمون مسجلون.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}تسجيل الدخول - جامعة الحضارة{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+    <div class="login-card">
+        <div class="auth-icon">🎓</div>
+        <h1>جامعة الحضارة</h1>
+        <p class="auth-sub">مرحبًا بك في نظام الحضور الذكي لجامعة الحضارة<br>سجّل دخولك للمتابعة إلى لوحة التحكم الخاصة بك</p>
+
+        <form method="post" action="{{ url_for('login') }}" class="stack-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="field">
+                <label for="email">البريد الإلكتروني</label>
+                <input type="email" name="email" id="email" placeholder="name@university.edu"
+                       autocomplete="username" required autofocus>
+            </div>
+            <div class="field">
+                <label for="password">كلمة المرور</label>
+                <input type="password" name="password" id="password" placeholder="••••••••"
+                       autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">🔐 تسجيل الدخول</button>
+        </form>
+
+        <div class="demo-box">
+            <strong>حسابات تجريبية للاختبار:</strong><br>
+            المدير: <span dir="ltr">admin@university.edu / admin123</span><br>
+            الدكتور: <span dir="ltr">doctor@university.edu / doctor123</span><br>
+            الطالب: <span dir="ltr">student@university.edu / student123</span>
+        </div>
+    </div>
+</div>
+{% endblock %}

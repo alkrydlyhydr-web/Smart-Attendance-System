@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}سجل حضور المحاضرة{% endblock %}
+{% block content %}
+<div class="page-head">
+    <span class="eyebrow">تفاصيل المحاضرة</span>
+    <h1>سجل حضور المحاضرة رقم #{{ lecture_id }} 📋</h1>
+    <p class="subtitle">
+        {% if lecture %}{{ lecture[1] }} — {{ lecture[2] }} • الحالة: <span class="badge badge-{{ lecture[3] }}">{{ lecture[3] }}</span>{% endif %}
+        <br>كل الطلاب المسجلين في هذه المادة وحالة حضور كلٍّ منهم — يمكنك تعديل الحالة يدوياً.
+    </p>
+    <div class="head-actions">
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('doctor_dashboard') }}">↩ العودة إلى لوحة الدكتور</a>
+    </div>
+</div>
+
+<section class="card">
+    <div class="card-head">
+        <h2>كشف الحضور</h2>
+        <span class="badge badge-student">{{ records|length }} طالب</span>
+    </div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>معرّف الطالب</th><th>اسم الطالب</th><th>الحالة</th><th>وقت التسجيل</th><th>تعديل الحالة</th></tr></thead>
+            <tbody>
+            {% for r in records %}
+                <tr>
+                    <td>{{ r[0] }}</td>
+                    <td>{{ r[1] }}</td>
+                    <td>{% if r[3] %}<span class="badge badge-{{ r[3] }}">{{ r[3] }}</span>{% else %}<span class="badge badge-closed">غير مسجّل</span>{% endif %}</td>
+                    <td>{{ r[4].strftime('%Y-%m-%d %H:%M') if r[4] and r[4].strftime else (r[4] or '-') }}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('doctor_lecture_view', lecture_id=lecture_id) }}" class="inline-form">
+                            <input type="hidden" name="student_id" value="{{ r[0] }}">
+                            <select name="status" class="status-select">
+                                <option value="present" {% if r[3]=='present' %}selected{% endif %}>حاضر</option>
+                                <option value="absent" {% if r[3]=='absent' %}selected{% endif %}>غائب</option>
+                                <option value="late" {% if r[3]=='late' %}selected{% endif %}>متأخر</option>
+                                <option value="excused" {% if r[3]=='excused' %}selected{% endif %}>بعذر</option>
+                            </select>
+                            <button type="submit" class="btn btn-ghost btn-sm">حفظ</button>
+                        </form>
+                    </td>
+                </tr>
+            {% else %}
+                <tr class="empty-row"><td colspan="5">لا يوجد طلاب مسجلون في هذه المادة بعد.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

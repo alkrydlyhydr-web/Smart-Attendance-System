@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}الجدول الأسبوعي - جامعة الحضارة{% endblock %}
+{% block content %}
+<div class="page-head">
+    <span class="eyebrow">لوحة الطالب</span>
+    <h1>الجدول الأسبوعي 📅</h1>
+    <p class="subtitle">محاضراتك (الأحد – الخميس) من المواد المسجّل بها فقط، بالقاعات والأوقات والدكتور.</p>
+    <div class="head-actions">
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('student_dashboard') }}">↩ العودة إلى لوحة الطالب</a>
+    </div>
+</div>
+
+{% if active_sessions %}
+<div class="flash warning" style="margin-bottom:18px">
+    ⚠️ <strong>محاضرة مفتوحة الآن!</strong>
+    {% for s in active_sessions %}
+        <span>{{ s[1] }} — {{ s[2] }} (ينتهي {{ s[4]|hm }})</span>
+    {% endfor %}
+    <a class="btn btn-sm btn-primary" style="margin-inline-start:10px" href="{{ url_for('student_dashboard') }}">تسجيل الحضور الآن ✅</a>
+</div>
+{% endif %}
+
+<section class="card">
+    <div class="card-head">
+        <h2>جدولي الأسبوعي الشخصي</h2>
+        <span class="badge badge-student">{{ weekly|length }} محاضرة أسبوعياً</span>
+    </div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr><th>اليوم</th><th>المقرر</th><th>الدكتور</th><th>الوقت</th><th>القاعة</th><th>الشعبة</th></tr>
+            </thead>
+            <tbody>
+            {% set day_names = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'] %}
+            {% for w in weekly %}
+                <tr>
+                    <td><strong>{{ day_names[w[3]] if w[3] is not none and w[3] < 5 else '-' }}</strong></td>
+                    <td>{{ w[0] }} — {{ w[1] }}</td>
+                    <td>{{ w[2] or '-' }}</td>
+                    <td>{{ w[4]|hm }} – {{ w[5]|hm }}</td>
+                    <td>{{ w[6] or '-' }}</td>
+                    <td>{{ w[7] or 'A' }}</td>
+                </tr>
+            {% else %}
+                <tr class="empty-row"><td colspan="6">لا توجد محاضرات مجدولة في جدولك الأسبوعي بعد — تواصل مع عمادة القبول والتسجيل.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

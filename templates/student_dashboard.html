@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}لوحة تحكم الطالب - جامعة الحضارة{% endblock %}
+{% block content %}
+<div class="page-head">
+    <span class="eyebrow">لوحة الطالب</span>
+    <h1>لوحة تحكم الطالب 🎒</h1>
+    <p class="subtitle">سجّل حضورك بالكود، وتابع جدول أسبوعي شخصي وواجهات التنبيه.</p>
+</div>
+
+{% if active_sessions %}
+<div class="flash warning">⚠️ توجد جلسات حضور مفتوحة حالياً من مواد مشتركة معك! يمكنك تسجيل حضورك الآن بالكود المذكور أدناه.</div>
+{% endif %}
+
+<div class="grid-2">
+    <section class="card">
+        <h2>✅ تسجيل الحضور بالكود</h2>
+        <form method="post" action="{{ url_for('student_dashboard') }}">
+            <div class="field">
+                <label for="code">كود الجلسة (6 أرقام)</label>
+                <input type="text" name="code" id="code" class="code-input" maxlength="6"
+                       inputmode="numeric" autocomplete="off"
+                       placeholder="------" required autofocus>
+            </div>
+            <button type="submit" class="btn btn-primary">تسجيل الحضوري الآن</button>
+            <p style="color:var(--muted);font-size:13px;margin-top:10px">تأكد أنك داخل قاعة المحاضرة وأن الكود لم تنتهِ صلاحيته بعد.</p>
+        </form>
+    </section>
+
+    <section class="card">
+        <div class="card-head">
+            <h2>📡 جلسات الحضور المفتوحة (اليوم)</h2>
+        </div>
+        {% if active_sessions %}
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>المادة</th><th>كود الجلسة</th><th>ينتهي في</th><th>الحالة</th></tr></thead>
+                <tbody>
+                {% for s in active_sessions %}
+                    <tr>
+                        <td>{{ s[1] }} - {{ s[2] }}{% if s[9] %}<br><small style="color:var(--muted)">الدكتور: {{ s[9] }}</small>{% endif %}</td>
+                        <td><strong class="ltr">{{ s[3] }}</strong>{% if s[6] %}<br><small style="color:var(--muted)">{{ s[6]|hm }} – {{ s[7]|hm }} • {{ s[8] or '' }}</small>{% endif %}</td>
+                        <td>{{ s[4].strftime('%H:%M') if s[4] else '-' }}</td>
+                        <td>{% if s[10] %}<span class="badge badge-present">تم التسجيل ✅</span>{% else %}<span class="badge badge-{{ s[5] }}">{{ s[5] }}</span>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p style="color:var(--muted);text-align:center;padding:18px 0">لا توجد جلسات مفتوحة اليوم 🎉</p>
+        {% endif %}
+    </section>
+</div>
+
+<section class="card">
+    <div class="card-head">
+        <h2>📋 جدولي الأسبوعي الشخصي</h2>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('student_weekly') }}">عرض الجدول الكامل</a>
+    </div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>اليوم</th><th>المقرر</th><th>الدكتور</th><th>الوقت</th><th>القاعة</th><th>الشعبة</th></tr></thead>
+            <tbody>
+            {% set day_names = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'] %}
+            {% for w in weekly %}
+                <tr>
+                    <td><strong>{{ day_names[w[3]] if w[3] is not none and w[3] < 5 else '-' }}</strong></td>
+                    <td>{{ w[0] }} - {{ w[1] }}</td>
+                    <td>{{ w[2] or '-' }}</td>
+                    <td>{{ w[4]|hm }} – {{ w[5]|hm }}</td>
+                    <td>{{ w[6] or '-' }}</td>
+                    <td>{{ w[7] or 'A' }}</td>
+                </tr>
+            {% else %}
+                <tr class="empty-row"><td colspan="6">لا توجد محاضرات مجدولة في جدولك الأسبوعي بعد — تواصل مع عمادة القبول والتسجيل.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <h3 style="margin-top:22px">📊 نسب الغياب حسب المادة (حد الإنذار 20% • حد الحرمان {{ absence_rows[0].max_absence_rate if absence_rows else 25 }}%)</h3>
+    <div class="table-wrap" style="margin-top:10px">
+        <table class="table">
+            <thead><tr><th>المادة</th><th>أيام الغياب / المحاضرات</th><th>نسبة الغياب</th><th>الحالة</th></tr></thead>
+            <tbody>
+            {% for a in absence_rows %}
+                <tr>
+                    <td>{{ a.course_code }} — {{ a.course_name }}</td>
+                    <td>{{ a.absent_count }} / {{ a.total_lectures }}</td>
+                    <td style="min-width:160px">
+                        {{ '%.1f'|format(a.absence_rate) }}%
+                        <div class="absence-bar" style="height:8px;background:#e8edf2;border-radius:8px;overflow:hidden;margin-top:4px">
+                            <div style="height:100%;width:{{ [a.absence_rate,100]|min }}%;background:{% if a.absence_rate >= a.max_absence_rate %}#c0392b{% elif a.absence_rate >= 20 %}#e67e22{% else %}#0F8B65{% endif %}"></div>
+                        </div>
+                    </td>
+                    <td><span class="badge {{ a.status_class }}">{{ a.status_label }}</span></td>
+                </tr>
+            {% else %}
+                <tr class="empty-row"><td colspan="4">ستظهر نسب الغياب هنا بعد حضور أول محاضرة.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-head">
+        <h2>🔔 أحدث الإشعارات</h2>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('student_notifications') }}">عرض كل الإشعارات</a>
+    </div>
+    {% if notifications %}
+        <ul class="notifications">
+            {% for n in notifications %}
+                <li class="{{ 'read' if n[2] else '' }}">
+                    {{ n[1] }}
+                    {% if not n[2] %}<span class="badge badge-new">جديد</span>{% endif %}
+                    <span class="notif-meta">{{ n[3] }}</span>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p style="color:var(--muted);text-align:center;padding:18px 0">لا توجد إشعارات بعد 📭</p>
+    {% endif %}
+</section>
+{% endblock %}

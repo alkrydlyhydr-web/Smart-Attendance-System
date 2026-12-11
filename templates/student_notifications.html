@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}كل الإشعارات{% endblock %}
+{% block content %}
+<div class="page-head">
+    <span class="eyebrow">لوحة الطالب</span>
+    <h1>الإشعارات 🔔</h1>
+    <p class="subtitle">تنبيهات الغياب وأي رسائل تخص موادك الدراسية.</p>
+    <div class="head-actions">
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('student_dashboard') }}">↩ العودة إلى لوحة الطالب</a>
+    </div>
+</div>
+
+<section class="card">
+    <div class="card-head">
+        <h2>كل الإشعارات</h2>
+        <span class="badge badge-student">{{ notifications|length }} إشعار</span>
+    </div>
+    {% if notifications %}
+        <ul class="notifications">
+            {% for n in notifications %}
+                <li class="{{ 'read' if n[2] else '' }}">
+                    {{ n[1] }}
+                    {% if not n[2] %}<span class="badge badge-new">غير مقروء</span>{% endif %}
+                    <span class="notif-meta">{{ n[3] }}</span>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p style="color:var(--muted);text-align:center;padding:18px 0">لا توجد إشعارات بعد 📭</p>
+    {% endif %}
+</section>
+{% endblock %}
