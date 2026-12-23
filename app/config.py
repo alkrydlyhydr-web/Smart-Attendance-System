@@ -6,6 +6,8 @@ Never commit a real .env file to version control.
 import os
 import secrets
 
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 try:
     from dotenv import load_dotenv
     load_dotenv()
@@ -68,6 +70,25 @@ CLOSE_LECTURES_INTERVAL_MINUTES = _get_int("CLOSE_LECTURES_INTERVAL_MINUTES", 2)
 
 # --- Notifications / absence -------------------------------------------------
 ABSENCE_ALERT_THRESHOLD = float(os.environ.get("ABSENCE_ALERT_THRESHOLD", "25"))
+ABSENCE_WARNING_THRESHOLD = float(os.environ.get("ABSENCE_WARNING_THRESHOLD", "15"))
+
+# --- Anti-tamper (جامعة الحكمت spec) -----------------------------------------
+# GPS geo-fencing: set GEO_ENABLED=true + campus center + radius (meters)
+GEO_ENABLED = _get_bool("GEO_ENABLED", False)
+GEO_LAT = os.environ.get("GEO_LAT", "")
+GEO_LNG = os.environ.get("GEO_LNG", "")
+GEO_RADIUS_M = float(os.environ.get("GEO_RADIUS_M", "500"))
+
+# Device lock: prevent >1 student checking in from the same device/lecture
+DEVICE_LOCK_ENABLED = _get_bool("DEVICE_LOCK_ENABLED", False)
+
+# Dynamic QR: rotating time-window token, refreshed every QR_WINDOW_SECONDS
+QR_WINDOW_SECONDS = _get_int("QR_WINDOW_SECONDS", 12)
+QR_SECRET_KEY = os.environ.get("QR_SECRET_KEY") or JWT_SECRET_KEY
+
+# --- Reporting / archiving ---------------------------------------------------
+REPORTS_DIR = os.environ.get("REPORTS_DIR", os.path.join(BASE_DIR, "reports"))
+BACKUP_DIR = os.environ.get("BACKUP_DIR", os.path.join(BASE_DIR, "backups"))
 
 # --- Logging -----------------------------------------------------------------
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")

@@ -15,6 +15,10 @@ USE smart_attendance_db;
 -- ------------------------------------------------------------
 DROP TABLE IF EXISTS weekly_schedule;
 DROP TABLE IF EXISTS notifications;
+DROP TABLE IF EXISTS excuses;
+DROP TABLE IF EXISTS offline_checkins;
+DROP TABLE IF EXISTS device_locks;
+DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS attendance;
 DROP TABLE IF EXISTS lectures;
 DROP TABLE IF EXISTS enrollments;
@@ -113,6 +117,10 @@ CREATE TABLE attendance (
     student_id     INT NOT NULL,
     status         ENUM('present', 'absent', 'late', 'excused') NOT NULL DEFAULT 'present',
     session_id     INT NOT NULL DEFAULT 0,
+    device_id      VARCHAR(120) NULL,
+    latitude       DECIMAL(10, 7) NULL,
+    longitude      DECIMAL(10, 7) NULL,
+    source         ENUM('web', 'api', 'offline_sync') NOT NULL DEFAULT 'web',
     recorded_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_attendance_student_lecture UNIQUE (student_id, lecture_id),
     CONSTRAINT fk_attendance_lecture
@@ -120,7 +128,8 @@ CREATE TABLE attendance (
         ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_attendance_student
         FOREIGN KEY (student_id) REFERENCES users(user_id)
-        ON DELETE CASCADE ON UPDATE CASCADE
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    INDEX idx_attendance_device (lecture_id, device_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ------------------------------------------------------------
@@ -140,6 +149,90 @@ CREATE TABLE notifications (
         FOREIGN KEY (course_id) REFERENCES courses(course_id)
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Table: device_locks (anti-tamper: 1 device -> 1 student per lecture)
+-- ------------------------------------------------------------
+CREATE TABLE device_locks (
+    lock_id     INT AUTO_INCREMENT PRIMARY KEY,
+    lecture_id  INT NOT NULL,
+    student_id  INT NOT NULL,
+    device_id   VARCHAR(120) NOT NULL,
+    first_seen  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_device_lecture (lecture_id, device_id),
+    CONSTRAINT fk_dl_lecture
+        FOREIGN KEY (lecture_id) REFERENCES lectures(lecture_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_dl_student
+        FOREIGN KEY (student_id) REFERENCES users(user_id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Table: offline_checkins (offline sync queue from the mobile app)
+-- ------------------------------------------------------------
+CREATE TABLE offline_checkins (
+    offline_id   INT AUTO_INCREMENT PRIMARY KEY,
+    lecture_id   INT NOT NULL,
+    student_id   INT NOT NULL,
+    device_id    VARCHAR(120) NOT NULL,
+    signed_at    DATETIME NOT NULL,
+    signature    VARCHAR(255) NOT NULL,
+    status       ENUM('pending', 'processed', 'rejected') NOT NULL DEFAULT 'pending',
+    message      TEXT NULL,
+    processed_at  TIMESTAMP NULL,
+    processed_by  INT NULL,
+    created_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_offline (lecture_id, student_id, device_id, signed_at),
+    CONSTRAINT fk_off_lecture
+        FOREIGN KEY (lecture_id) REFERENCES lectures(lecture_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_off_student
+        FOREIGN KEY (student_id) REFERENCES users(user_id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Table: audit_log (سجل التدقيق)
+-- ------------------------------------------------------------
+CREATE TABLE audit_log (
+    log_id      INT AUTO_INCREMENT PRIMARY KEY,
+    user_id     INT NULL,
+    action      VARCHAR(100) NOT NULL,
+    table_name  VARCHAR(60) NOT NULL,
+    record_id   INT NULL,
+    details     TEXT NULL,
+    ip          VARCHAR(45) NULL,
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_audit_created (created_at),
+    INDEX idx_audit_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Table: excuses (الأعذار الطبية والرسمية)
+-- ------------------------------------------------------------
+CREATE TABLE excuses (
+    excuse_id   INT AUTO_INCREMENT PRIMARY KEY,
+    student_id  INT NOT NULL,
+    course_id   INT NOT NULL,
+    lecture_id  INT NULL,
+    reason      TEXT NOT NULL,
+    file_path   VARCHAR(255) NULL,
+    status      ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+    reviewed_by INT NULL,
+    reviewed_at TIMESTAMP NULL,
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_excuses_student
+        FOREIGN KEY (student_id) REFERENCES users(user_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_excuses_course
+        FOREIGN KEY (course_id) REFERENCES courses(course_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_excuses_lecture
+        FOREIGN KEY (lecture_id) REFERENCES lectures(lecture_id)
+        ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 -- ============================================================
 -- Seed Data (Test Data)

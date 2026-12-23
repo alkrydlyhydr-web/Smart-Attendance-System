@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  web:
+    name: Flask smoke tests (MySQL service)
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: smart_attendance_db
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Wait for MySQL
+        run: |
+          for i in $(seq 1 30); do
+            mysqladmin ping -h 127.0.0.1 --silent && break
+            sleep 2
+          done
+
+      - name: Load schema & seed data
+        env:
+          MYSQL_PWD: root
+        run: |
+          mysql -h 127.0.0.1 -u root smart_attendance_db < database/schema.sql
+
+      - name: Compile all Python modules
+        run: python -m py_compile app/*.py test_api.py test_flow2.py
+
+      - name: Start server (background)
+        env:
+          DB_HOST: 127.0.0.1
+          DB_USER: root
+          DB_PASSWORD: root
+          DB_NAME: smart_attendance_db
+          FLASK_DEBUG: '0'
+        run: |
+          nohup python app/main.py > server.log 2>&1 &
+          sleep 12
+          curl -sSf http://127.0.0.1:5000/health
+
+      - name: Mobile API smoke tests
+        run: python test_api.py
+
+      - name: Web flow smoke tests
+        run: python test_flow2.py
+
+  flutter:
+    name: Flutter analyze (mobile app)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile_app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Pub get + static analysis
+        run: |
+          flutter pub get
+          flutter analyze --no-pub

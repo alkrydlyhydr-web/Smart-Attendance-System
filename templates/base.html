@@ -1,51 +1,131 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{% block title %}جامعة الحضارة - نظام الحضور الذكي{% endblock %}</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-<meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>{% block title %}جامعة الحضارة - نظام الحضور الذكي{% endblock %}</title>
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#0D3B66">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2.6">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 </head>
-<body class="{% block body_class %}{% endblock %}">
-<header class="navbar">
-    <div class="container nav-inner">
-        <a href="{{ url_for('index') }}" class="brand">
-            <span class="brand-logo">🎓</span>
-            <span class="brand-text">
-                <strong>جامعة الحضارة</strong>
-                <small>جامعة الحضارة - نظام الحضور الذكي</small>
-            </span>
-        </a>
-        <nav class="nav-actions">
-            {% if session.user_id %}
-                <a href="{{ url_for('index') }}" class="nav-link">🏠 الرئيسية</a>
-                <a href="{{ url_for('logout') }}" class="nav-btn">تسجيل الخروج</a>
-            {% else %}
-                <a href="{{ url_for('login') }}" class="nav-btn">تسجيل الدخول</a>
-            {% endif %}
-        </nav>
-    </div>
-</header>
+<body>
 
-<main class="container page">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            <div class="flash-messages">
-                {% for category, msg in messages %}
-                    <div class="flash {{ category }}">{{ msg }}</div>
-                {% endfor %}
+<div class="app-shell {% block shell_class %}{% endblock %}">
+    <!-- Top Header -->
+    <header class="top-header">
+        <div class="top-header-row">
+            <div class="brand-user">
+                <div class="avatar-circle">
+                    {% if session.get('role') == 'admin' %}⚙️
+                    {% elif session.get('role') == 'doctor' %}👨‍🏫
+                    {% elif session.get('role') == 'student' %}🎒
+                    {% else %}🎓{% endif %}
+                </div>
+                <div>
+                    <div class="brand-title">جامعة الحضارة</div>
+                    <div class="brand-sub">
+                        {% if session.get('role') == 'admin' %}لوحة الإدارة المركزية
+                        {% elif session.get('role') == 'doctor' %}بوابة عضو هيئة التدريس
+                        {% elif session.get('role') == 'student' %}بوابة الطالب الذكية
+                        {% else %}نظام الحضور الذكي{% endif %}
+                    </div>
+                </div>
             </div>
+            <div class="header-actions">
+                {% if session.get('user_id') %}
+                    <a href="{{ url_for('logout') }}" class="icon-btn" title="تسجيل الخروج" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 12px; font-weight: 700; background: rgba(255,255,255,0.2); border-radius: 10px; color: #fff; text-decoration: none;">
+                        <i class="bi bi-box-arrow-left text-base"></i> خروج
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-stack">
+                    {% for category, msg in messages %}
+                        <div class="flash-msg {% if category == 'error' %}flash-error{% else %}flash-success{% endif %}">
+                            <i class="bi {% if category == 'error' %}bi-exclamation-triangle-fill{% else %}bi-check-circle-fill{% endif %}"></i>
+                            <span>{{ msg }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Fixed 5-Tab Bottom Navigation Bar -->
+    {% if session.get('user_id') %}
+    <nav class="bottom-nav">
+        {% set role = session.get('role') %}
+        {% if role == 'student' %}
+            <a href="{{ url_for('student_dashboard') }}" class="nav-item {% if request.endpoint == 'student_dashboard' %}active{% endif %}">
+                <i class="bi bi-qr-code-scan text-lg"></i>
+                <span>تسجيل الحضور</span>
+            </a>
+            <a href="{{ url_for('student_weekly') }}" class="nav-item {% if request.endpoint == 'student_weekly' %}active{% endif %}">
+                <i class="bi bi-calendar-week text-lg"></i>
+                <span>جدولي</span>
+            </a>
+            <a href="{{ url_for('student_notifications') }}" class="nav-item {% if request.endpoint == 'student_notifications' %}active{% endif %}">
+                <i class="bi bi-bell text-lg"></i>
+                <span>الإشعارات</span>
+            </a>
+            <a href="{{ url_for('logout') }}" class="nav-item">
+                <i class="bi bi-box-arrow-right text-lg"></i>
+                <span>خروج</span>
+            </a>
+        {% elif role == 'doctor' %}
+            <a href="{{ url_for('doctor_dashboard') }}" class="nav-item {% if request.endpoint == 'doctor_dashboard' %}active{% endif %}">
+                <i class="bi bi-house-door text-lg"></i>
+                <span>الرئيسية</span>
+            </a>
+            <a href="{{ url_for('doctor_dashboard') }}" class="nav-item">
+                <i class="bi bi-qr-code text-lg"></i>
+                <span>الجلسات</span>
+            </a>
+            <a href="{{ url_for('doctor_dashboard') }}" class="nav-item">
+                <i class="bi bi-journal-check text-lg"></i>
+                <span>المقررات</span>
+            </a>
+            <a href="{{ url_for('logout') }}" class="nav-item">
+                <i class="bi bi-box-arrow-right text-lg"></i>
+                <span>خروج</span>
+            </a>
+        {% elif role == 'admin' %}
+            <a href="{{ url_for('admin_dashboard') }}" class="nav-item {% if request.endpoint == 'admin_dashboard' %}active{% endif %}">
+                <i class="bi bi-speedometer2 text-lg"></i>
+                <span>اللوحة</span>
+            </a>
+            <a href="{{ url_for('admin_users') }}" class="nav-item {% if request.endpoint == 'admin_users' %}active{% endif %}">
+                <i class="bi bi-people text-lg"></i>
+                <span>المستخدمين</span>
+            </a>
+            <a href="{{ url_for('admin_dashboard') }}" class="nav-item">
+                <i class="bi bi-journal-code text-lg"></i>
+                <span>المواد</span>
+            </a>
+            <a href="{{ url_for('logout') }}" class="nav-item">
+                <i class="bi bi-box-arrow-right text-lg"></i>
+                <span>خروج</span>
+            </a>
         {% endif %}
-    {% endwith %}
+    </nav>
+    {% endif %}
+</div>
 
-    {% block content %}{% endblock %}
-</main>
-
-<script src="{{ url_for('static', filename='app.js') }}"></script>
-
-<footer class="footer">
-    <div class="container">© 2026 جامعة الحضارة &mdash; Smart Attendance System</div>
-</footer>
+<script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+    }
+</script>
 </body>
 </html>
+

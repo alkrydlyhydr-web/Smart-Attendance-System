@@ -1,132 +1,95 @@
 {% extends "base.html" %}
-{% block title %}لوحة تحكم الدكتور - جامعة الحضارة{% endblock %}
 {% block content %}
-<div class="page-head">
-    <span class="eyebrow">لوحة الدكتور</span>
-    <h1>لوحة تحكم الدكتور 🎓</h1>
-    <p class="subtitle">ابدأ جلسات الحضور لموادك من جدولك الأسبوعي، وتابع كود كل محاضرة وسجل الحضور مباشرة.</p>
-</div>
-
-<div class="stats">
-    <div class="stat"><div class="num">{{ courses|length }}</div><div class="lbl">موادي الدراسية</div></div>
-    <div class="stat"><div class="num">{{ sessions|length }}</div><div class="lbl">الجلسات المعروضة</div></div>
-    <div class="stat"><div class="num">{{ sessions|selectattr(4, 'equalto', 'active')|list|length }}</div><div class="lbl">جلسات نشطة الآن</div></div>
-    <div class="stat"><div class="num">{{ weekly|length if weekly else 0 }}</div><div class="lbl">محاضرات أسبوعية مجدولة</div></div>
-</div>
-
-<div class="grid-2">
-    <section class="card">
-        <h2>📚 المواد المسندة إليّ</h2>
-        <div class="table-wrap">
-            <table class="table">
-                <thead><tr><th>المعرّف</th><th>كود المادة</th><th>اسم المادة</th></tr></thead>
-                <tbody>
-                {% for c in courses %}
-                    <tr><td>{{ c[0] }}</td><td><strong>{{ c[1] }}</strong></td><td>{{ c[2] }}</td></tr>
-                {% else %}
-                    <tr class="empty-row"><td colspan="3">لا توجد مواد مسندة إليك بعد — اطلب من المدير إضافتها.</td></tr>
-                {% endfor %}
-                </tbody>
-            </table>
+<div class="space-y-4">
+    <!-- Welcome Bento Banner -->
+    <div class="hero-banner">
+        <div>
+            <div class="live-pill"><span class="live-dot"></span> لوحة عضو هيئة التدريس</div>
+            <div class="hero-title" style="margin-top: 6px;">مرحباً دكتور 👨‍🏫</div>
+            <div class="hero-meta">إدارة المحاضرات، الـ QR الديناميكي، وكشوف الحضور</div>
         </div>
-    </section>
+        <div style="font-size: 34px; opacity: 0.88;">🎓</div>
+    </div>
 
-    <section class="card">
-        <h2>▶️ بدء جلسة حضور جديدة</h2>
-        <form method="post" action="{{ url_for('doctor_dashboard') }}">
-            <div class="field">
-                <label for="course_id">المادة</label>
-                <select name="course_id" id="course_id">
+    <!-- Live QR Dynamic Card (Centered QR + Action Buttons) -->
+    <div class="bento-card" style="text-align: center;">
+        <div class="section-title" style="justify-content: center;">
+            <span><i class="bi bi-qr-code text-emerald-600"></i> رمز الحضور النشط (QR)</span>
+        </div>
+        <p style="font-size: 12px; color: var(--muted); margin-bottom: 12px;">يتجدد الكود تلقائياً لمنع المشاركة خارج القاعة</p>
+
+        {% if sessions and sessions[0][4] == 'active' %}
+            <div style="display: flex; flex-direction: column; align-items: center; margin: 12px auto;">
+                <div style="background: #F8FAFC; border: 2px dashed var(--border); border-radius: var(--radius-lg); padding: 16px; display: inline-block; margin-bottom: 12px; text-align: center;">
+                    <div style="font-size: 32px; font-weight: 850; color: var(--emerald); letter-spacing: 6px; margin-bottom: 8px;">{{ sessions[0][2] }}</div>
+                    {% if sessions[0][6] %}
+                        <img src="{{ sessions[0][6] }}" alt="QR Code" style="width: 140px; height: 140px; margin: 0 auto; border-radius: 12px;">
+                    {% endif %}
+                </div>
+                <div style="margin-bottom: 12px;">
+                    <span class="badge badge-late" id="timer-badge">
+                        <i class="bi bi-clock-history"></i> تجدد الرمز خلال: 12 ثانية
+                    </span>
+                </div>
+                <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 6px;">
+                    <form method="post" action="{{ url_for('doctor_dashboard') }}" style="display: inline;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="lecture_id" value="{{ sessions[0][0] }}">
+                        <button type="submit" name="action" value="regenerate_code" class="btn btn-sm btn-soft">
+                            <i class="bi bi-arrow-repeat"></i> تجديد الكود
+                        </button>
+                    </form>
+                    <form method="post" action="{{ url_for('doctor_dashboard') }}" style="display: inline;" onsubmit="return confirm('هل أنت متأكد من إغلاق المحاضرة واحتساب الغياب؟');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="lecture_id" value="{{ sessions[0][0] }}">
+                        <button type="submit" name="action" value="close_session" class="btn btn-sm btn-danger">
+                            <i class="bi bi-stop-circle"></i> إغلاق الجلسة
+                        </button>
+                    </form>
+                    <a href="{{ url_for('doctor_lecture_view', lecture_id=sessions[0][0]) }}" class="btn btn-sm btn-primary" style="background: var(--navy);">
+                        <i class="bi bi-journal-text"></i> كشف المحاضرة 📋
+                    </a>
+                </div>
+            </div>
+        {% else %}
+            <div style="padding: 24px; color: var(--muted); font-size: 13px; font-weight: 700;">لا توجد محاضرة نشطة حالياً. ابدأ محاضرة جديدة من الأسفل.</div>
+        {% endif %}
+    </div>
+
+    <!-- Start Lecture Session Form -->
+    <div class="bento-card">
+        <div class="section-title">
+            <span><i class="bi bi-play-circle-fill text-emerald-600"></i> بدء محاضرة جديدة</span>
+        </div>
+        <form method="post" action="{{ url_for('doctor_dashboard') }}" class="space-y-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">اختر المقرر الدراسي</label>
+                <select name="course_id" class="form-control" required>
                     {% for c in courses %}
-                        <option value="{{ c[0] }}">{{ c[1] }} - {{ c[2] }}</option>
-                    {% else %}
-                        <option value="" disabled>لا توجد مواد متاحة</option>
+                        <option value="{{ c[0] }}">{{ c[1] }} — {{ c[2] }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="field">
-                <label for="duration">مدة صلاحية الكود (بالدقائق)</label>
-                <input type="number" name="duration" id="duration" value="10" min="1" max="120" required>
+            <div class="form-group">
+                <label class="form-label">مدة الصلاحية (بالدقائق)</label>
+                <input type="number" name="duration" value="10" min="1" max="60" class="form-control" required>
             </div>
-            <button type="submit" name="action" value="start_session" class="btn btn-primary">🔑 توليد كود وبدء الجلسة</button>
-            <p style="color:var(--muted);font-size:13px;margin-top:10px">سيظهر الكود المكوّن من 6 أرقام مع رمز QR ومؤقت عدّ تنازلي في جدول الجلسات بالأسفل.</p>
+            <button type="submit" name="action" value="start_session" class="btn btn-primary">
+                توليد الكود وبدء المحاضرة
+            </button>
         </form>
-    </section>
+    </div>
 </div>
 
-<section class="card">
-    <div class="card-head">
-        <h2>🗓️ جدولي الأسبوعي</h2>
-        <span class="badge badge-doctor">{{ weekly|length if weekly else 0 }} محاضرة</span>
-    </div>
-    <div class="table-wrap">
-        <table class="table">
-            <thead><tr><th>اليوم</th><th>المادة</th><th>الوقت</th><th>القاعة</th><th>الشعبة</th><th>تسجيل الحضور</th></tr></thead>
-            <tbody>
-            {% set day_names = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'] %}
-            {% if weekly %}
-                {% for w in weekly %}
-                <tr>
-                    <td><strong>{{ day_names[w[0]] if w[0] is not none and w[0] < 5 else '-' }}</strong></td>
-                    <td>{{ w[5] }} — {{ w[6] }}</td>
-                    <td>{{ w[1]|hm }} – {{ w[2]|hm }}</td>
-                    <td>{{ w[3] or '-' }}</td>
-                    <td>{{ w[4] or 'A' }}</td>
-                    <td>
-                        <form method="post" action="{{ url_for('doctor_dashboard') }}" class="inline-form">
-                            <input type="hidden" name="course_id" value="{{ w[7] }}">
-                            <input type="hidden" name="duration" value="10">
-                            <button type="submit" name="action" value="start_session" class="btn btn-primary btn-sm">▶ بدء جلسة الحضور</button>
-                        </form>
-                    </td>
-                </tr>
-                {% endfor %}
-            {% else %}
-                <tr class="empty-row"><td colspan="6">لا توجد محاضرات مجدولة في جدولك الأسبوعي بعد — اطلب من المدير (عمادة القبول والتسجيل) إضافتها.</td></tr>
-            {% endif %}
-            </tbody>
-        </table>
-    </div>
-</section>
-
-<section class="card">
-    <h2>🗓️ الجلسات السابقة والحالية</h2>
-    <div class="table-wrap">
-        <table class="table">
-            <thead><tr><th>المحاضرة</th><th>كود الحضور + QR</th><th>تاريخ المحاضرة</th><th>ينتهي في</th><th>الوقت المتبقي</th><th>الحالة</th><th>إجراءات</th></tr></thead>
-            <tbody>
-            {% for s in sessions %}
-                <tr>
-                    <td>#{{ s[0] }}</td>
-                    <td>
-                        <strong class="ltr" style="font-size:17px">{{ s[2] }}</strong>
-                        {% if s[6] %}<br><img src="{{ s[6] }}" alt="QR للحضور" style="width:92px;height:92px;margin-top:6px">{% endif %}
-                    </td>
-                    <td>{{ s[5].strftime('%Y-%m-%d') if s[5] else '-' }}</td>
-                    <td>{{ s[3].strftime('%Y-%m-%d %H:%M') if s[3] else '-' }}</td>
-                    <td>{% if s[4]=='active' %}<span class="countdown" data-expires="{{ s[3].isoformat() if s[3] and s[3].isoformat else '' }}">—</span>{% else %}-{% endif %}</td>
-                    <td><span class="badge badge-{{ s[4] }}">{{ s[4] }}</span></td>
-                    <td>
-                        <div style="display:flex;gap:6px;flex-wrap:wrap">
-                            <a class="btn btn-ghost btn-sm" href="{{ url_for('doctor_lecture_view', lecture_id=s[0]) }}">كشف الحضور</a>
-                            {% if s[4]=='active' %}
-                            <form method="post" action="{{ url_for('doctor_dashboard') }}" class="inline-form">
-                                <input type="hidden" name="lecture_id" value="{{ s[0] }}">
-                                <button type="submit" name="action" value="regenerate_code" class="btn btn-ghost btn-sm">🔄 تجديد الكود</button>
-                            </form>
-                            <form method="post" action="{{ url_for('doctor_dashboard') }}" class="inline-form">
-                                <input type="hidden" name="lecture_id" value="{{ s[0] }}">
-                                <button type="submit" name="action" value="close_session" class="btn btn-dark btn-sm">إغلاق واعتماد الغياب</button>
-                            </form>
-                            {% endif %}
-                        </div>
-                    </td>
-                </tr>
-            {% else %}
-                <tr class="empty-row"><td colspan="7">لا توجد جلسات بعد — ابدأ أول جلسة من النموذج بالأعلى.</td></tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</section>
+<script>
+    let t = 12;
+    setInterval(() => {
+        t--;
+        const badge = document.getElementById('timer-badge');
+        if(badge) badge.innerHTML = `<i class="bi bi-clock-history"></i> تجدد الرمز خلال: ${t} ثانية`;
+        if(t <= 0) t = 12;
+    }, 1000);
+</script>
 {% endblock %}
+

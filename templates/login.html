@@ -1,33 +1,43 @@
 {% extends "base.html" %}
-{% block title %}تسجيل الدخول - جامعة الحضارة{% endblock %}
-{% block body_class %}auth-body{% endblock %}
-{% block content %}
-<div class="auth-wrap">
-    <div class="login-card">
-        <div class="auth-icon">🎓</div>
-        <h1>جامعة الحضارة</h1>
-        <p class="auth-sub">مرحبًا بك في نظام الحضور الذكي لجامعة الحضارة<br>سجّل دخولك للمتابعة إلى لوحة التحكم الخاصة بك</p>
 
-        <form method="post" action="{{ url_for('login') }}" class="stack-form">
+{% block title %}تسجيل الدخول — نظام الحضور الذكي{% endblock %}
+
+{% block content %}
+<div class="login-wrap">
+    <div class="login-hero">
+        <div class="login-logo">
+            <i class="bi bi-mortarboard-fill text-3xl"></i>
+        </div>
+        <h2 style="font-size: 20px; font-weight: 800; color: var(--navy); margin-bottom: 4px;">مرحباً بك مجدداً</h2>
+        <p style="font-size: 13px; color: var(--muted);">سجّل دخولك للوصول إلى لوحة الحضور الذكي</p>
+    </div>
+
+    <div class="bento-card">
+        <form method="POST" action="{{ url_for('login') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="field">
-                <label for="email">البريد الإلكتروني</label>
-                <input type="email" name="email" id="email" placeholder="name@university.edu"
-                       autocomplete="username" required autofocus>
+
+            <div class="form-group">
+                <label class="form-label" for="email">البريد الإلكتروني الجامعي</label>
+                <input id="email" type="email" name="email" class="form-control" placeholder="name@university.edu" required>
             </div>
-            <div class="field">
-                <label for="password">كلمة المرور</label>
-                <input type="password" name="password" id="password" placeholder="••••••••"
-                       autocomplete="current-password" required>
+
+            <div class="form-group">
+                <label class="form-label" for="password">كلمة المرور</label>
+                <input id="password" type="password" name="password" class="form-control" placeholder="••••••••" required>
             </div>
-            <button type="submit" class="btn btn-primary btn-block">🔐 تسجيل الدخول</button>
+
+            <button type="submit" class="btn btn-primary" style="margin-top: 6px;">
+                <i class="bi bi-box-arrow-in-left"></i> تسجيل الدخول
+            </button>
         </form>
 
         <div class="demo-box">
-            <strong>حسابات تجريبية للاختبار:</strong><br>
-            المدير: <span dir="ltr">admin@university.edu / admin123</span><br>
-            الدكتور: <span dir="ltr">doctor@university.edu / doctor123</span><br>
-            الطالب: <span dir="ltr">student@university.edu / student123</span>
+            <strong style="color: var(--navy); display: block; margin-bottom: 6px;"><i class="bi bi-info-circle-fill"></i> حسابات التجربة السريعة:</strong>
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+                <span>مدير: <code>admin@university.edu</code> / <code>admin123</code></span>
+                <span>دكتور: <code>doctor@university.edu</code> / <code>doctor123</code></span>
+                <span>طالب: <code>student@university.edu</code> / <code>student123</code></span>
+            </div>
         </div>
     </div>
 </div>

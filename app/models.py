@@ -136,23 +136,43 @@ def has_attendance(conn, lecture_id, student_id):
     cursor.close()
     return row[0] > 0
 
-def record_attendance(conn, lecture_id, student_id, status='present'):
+def record_attendance(conn, lecture_id, student_id, status='present',
+                      device_id=None, latitude=None, longitude=None,
+                      source='web'):
+    """Record attendance with optional device/location metadata."""
     if status not in ALLOWED_STATUSES:
         raise ValueError(f"Invalid status. Allowed: {ALLOWED_STATUSES}")
     cursor = conn.cursor()
     try:
         cursor.execute(
-            "INSERT IGNORE INTO attendance (lecture_id, student_id, status, recorded_at) "
-            "VALUES (%s, %s, %s, %s)",
-            (lecture_id, student_id, status, datetime.now()))
+            "INSERT IGNORE INTO attendance "
+            "(lecture_id, student_id, status, recorded_at, device_id, latitude, longitude, source) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+            (lecture_id, student_id, status, datetime.now(),
+             device_id, latitude, longitude, source))
         conn.commit()
-        return True
+        return cursor.rowcount > 0
     except mysql.connector.Error as e:
         conn.rollback()
         raise e
     finally:
         cursor.close()
 
+
+def create_audit_log(conn, user_id, action, table_name, record_id=None,
+                     details=None, ip=None):
+    """إدخال سجل تدقيق (Audit Log) لأي عملية تعديل أو رصد."""
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "INSERT INTO audit_log (user_id, action, table_name, record_id, "
+            "details, ip, created_at) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (user_id, action, table_name, record_id, details, ip,
+             datetime.now()))
+        conn.commit()
+        return cursor.lastrowid
+    finally:
+        cursor.close()
 from random import randint
 from datetime import timedelta
 
@@ -516,4 +536,139 @@ def notify_absence_thresholds(conn, student_id, course_id, threshold=25.0):
             cursor.close()
             if drow and drow[0]:
                 create_notification(conn, drow[0], course_id, msg_doctor)
+
+
+# ------------------------------------------------------------------
+# Anti-tamper helpers (جامعة الحكمت spec: geo-fence, device lock)
+# ------------------------------------------------------------------
+
+import hmac
+import hashlib
+import base64
+import os
+
+from app import config
+
+
+def haversine_km(lat1, lon1, lat2, lon2):
+    """Great-circle distance in km between two lat/lng points."""
+    from math import radians, sin, cos, asin, sqrt
+
+    lat1, lon1, lat2, lon2 = map(radians, (lat1, lon1, lat2, lon2))
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+    a = sin(dlat / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dlon / 2) ** 2
+    c = 2 * asin(sqrt(a))
+    return 6371.0088 * c
+
+
+def geo_check(lat, lng):
+    """
+    Return (within: bool, distance_km: float | None, message: str | None).
+    If geo-fencing is disabled, returns (True, None, None).
+    """
+    if not config.GEO_ENABLED or not config.GEO_LAT or not config.GEO_LNG:
+        return True, None, None
+    try:
+        c_lat = float(config.GEO_LAT)
+        c_lng = float(config.GEO_LNG)
+        d = haversine_km(lat, lng, c_lat, c_lng)
+        within = d * 1000 <= config.GEO_RADIUS_M
+        return within, d, None if within else f"أنت خارج النطاق المسموح ({d:.2f} كم من الحرم)"
+    except Exception as e:
+        return False, None, f"فشل التحقق من الموقع: {e}"
+
+
+def is_device_locked(conn, lecture_id, device_id):
+    """True if this device already checked someone into this lecture."""
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT student_id FROM device_locks WHERE lecture_id = %s AND device_id = %s",
+            (lecture_id, device_id))
+        row = cursor.fetchone()
+        return row[0] if row else None
+    finally:
+        cursor.close()
+
+
+def lock_device_for_student(conn, lecture_id, student_id, device_id):
+    """Bind a device to a student for a lecture. Returns True if locked."""
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "INSERT INTO device_locks (lecture_id, student_id, device_id) VALUES (%s, %s, %s)",
+            (lecture_id, student_id, device_id))
+        conn.commit()
+        return True
+    except mysql.connector.IntegrityError:
+        conn.rollback()
+        return False
+    finally:
+        cursor.close()
+
+        cursor.close()
+
+
+def generate_rotating_qr_token(lecture_id, secret=None, window_seconds=None):
+    """
+    Time-window token: base64url(lecture_id:window:hmac).
+    Valid for current and previous window (±1) so a short clock skew is OK.
+    """
+    if secret is None:
+        secret = config.QR_SECRET_KEY
+    if window_seconds is None:
+        window_seconds = config.QR_WINDOW_SECONDS
+    now = int(datetime.now().timestamp())
+    window = now // max(window_seconds, 1)
+    msg = f"{lecture_id}:{window}".encode()
+    sig = hmac.new(str(secret).encode(), msg, hashlib.sha256).hexdigest()[:16]
+    payload = f"{lecture_id}:{window}:{sig}"
+    return base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=")
+
+
+def verify_rotating_qr_token(token, secret=None, window_seconds=None):
+    """
+    Verify a rotating QR token. Returns lecture_id (int) or None if invalid.
+    """
+    if secret is None:
+        secret = config.QR_SECRET_KEY
+    if window_seconds is None:
+        window_seconds = config.QR_WINDOW_SECONDS
+    try:
+        padding = "=" * (-len(token) % 4)
+        payload = base64.urlsafe_b64decode(token + padding).decode()
+        parts = payload.split(":")
+        if len(parts) != 3:
+            return None
+        lecture_id = int(parts[0])
+        window = int(parts[1])
+        sig = parts[2]
+    except Exception:
+        return None
+    now = int(datetime.now().timestamp())
+    for w in (window, window - 1, window + 1):
+        msg = f"{lecture_id}:{w}".encode()
+        expected = hmac.new(str(secret).encode(), msg, hashlib.sha256).hexdigest()[:16]
+        if hmac.compare_digest(expected, sig):
+            return lecture_id
+    return None
+
+
+def log_audit(conn, user_id, action, table_name, record_id=None,
+              details=None, ip=None):
+    """Write an audit-log row (table audit_log must exist)."""
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "INSERT INTO audit_log (user_id, action, table_name, record_id, details, ip) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (user_id, action, table_name, record_id, details, ip))
+        conn.commit()
+        return cursor.lastrowid
+    except mysql.connector.Error:
+        conn.rollback()
+        return None
+    finally:
+        cursor.close()
 
